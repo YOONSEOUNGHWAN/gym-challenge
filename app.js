@@ -984,6 +984,10 @@
       multiplierFor(c.participant, c.workout_type).toFixed(1) + '점 · ' +
       fmtTimeKo(c.created_at) + (isInPeriod(c.checkin_date) ? '' : ' · 기간 밖');
     $('#lbConfirm').hidden = true;
+    var canDelete = Boolean(state.me && c.participant === state.me);
+    var delBtn = $('#lbDelete');
+    delBtn.disabled = !canDelete;
+    delBtn.style.visibility = canDelete ? 'visible' : 'hidden';
     $('#lightbox').hidden = false;
     document.body.style.overflow = 'hidden';
   }
@@ -1000,6 +1004,10 @@
     var id = state.lbId;
     var c = findCheckinById(id);
     if (!c) return;
+    if (!state.me || c.participant !== state.me) {
+      toast('본인 인증 사진만 삭제할 수 있어요');
+      return;
+    }
 
     var btn = $('#lbConfirmDelete');
     btn.disabled = true;
