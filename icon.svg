@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="헬스장 챌린지 로고">
+  <defs>
+    <linearGradient id="lime" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#d8ff6b"/>
+      <stop offset="1" stop-color="#96e020"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.78" cy="0.18" r="0.7">
+      <stop offset="0" stop-color="#c8f751" stop-opacity="0.28"/>
+      <stop offset="1" stop-color="#c8f751" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="#0a0c10"/>
+  <rect width="512" height="512" rx="112" fill="url(#glow)"/>
+  <g stroke="url(#lime)" stroke-linecap="round" fill="none">
+    <path d="M196 256h120" stroke-width="30"/>
+    <path d="M160 200v112" stroke-width="36"/>
+    <path d="M352 200v112" stroke-width="36"/>
+    <path d="M120 222v68" stroke-width="28"/>
+    <path d="M392 222v68" stroke-width="28"/>
+  </g>
+  <circle cx="256" cy="256" r="14" fill="#c8f751" opacity="0.9"/>
+</svg>
