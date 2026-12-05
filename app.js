@@ -1449,6 +1449,23 @@
     }
   }
 
+  function pushErrorMessage(err) {
+    var name = (err && err.name) ? String(err.name) : '';
+    var msg = (err && err.message) ? String(err.message) : '';
+    var all = (name + ' ' + msg).toLowerCase();
+
+    if (all.indexOf('permission') >= 0 || name === 'NotAllowedError' || name === 'SecurityError') {
+      return '알림 권한이 허용되지 않았어요. 아이폰 설정 → 알림 → 헬스장 챌린지에서 허용해 주세요.';
+    }
+    if (all.indexOf('push service') >= 0 || all.indexOf('registration failed') >= 0 || name === 'AbortError') {
+      return '이 브라우저에서는 알림을 등록하지 못했어요. 아이폰은 홈 화면에 추가한 앱에서만 알림이 와요. (iOS 16.4 이상)';
+    }
+    if (all.indexOf('timeout') >= 0 || all.indexOf('failed to fetch') >= 0 || all.indexOf('networkerror') >= 0) {
+      return '서비스 워커를 준비하지 못했어요. 앱을 완전히 닫았다가 다시 열어 주세요.';
+    }
+    return '알림을 켜지 못했어요. 잠시 뒤 다시 시도해 주세요.';
+  }
+
   async function enablePush() {
     var participant = state.push.participant;
     if (!participant) { toast('누구인지 먼저 골라 주세요'); return; }
@@ -1494,7 +1511,7 @@
       askSW('remember-vapid-key', { key: PUSH_VAPID_PUBLIC_KEY });
     } catch (err) {
       console.error('[gym] push enable failed', err);
-      state.push.error = (err && err.message) || '알림을 켜지 못했어요. 잠시 뒤 다시 시도해 주세요.';
+      state.push.error = pushErrorMessage(err);
     } finally {
       state.push.busy = false;
       renderNotifySheet();
