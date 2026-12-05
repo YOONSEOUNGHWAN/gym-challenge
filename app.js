@@ -1572,6 +1572,15 @@
     }
   }
 
+  function registerServiceWorker() {
+    if (!('serviceWorker' in navigator) || location.protocol.indexOf('http') !== 0) return;
+    ensureServiceWorker().then(function () {
+      refreshPushState().catch(function () {});
+    }).catch(function (err) {
+      console.warn('[gym] service worker 등록 실패', err);
+    });
+  }
+
   async function initPush() {
     var p = state.push;
     p.savedParticipant = localStorage.getItem(PUSH_ME_KEY) || null;
@@ -1792,6 +1801,10 @@
     setupEvents();
     initForm();
 
+    /* 서비스 워커·오프라인 캐시·푸시는 init 이 먼저 등록해야 한다
+       (load 리스너에 걸면 Supabase 응답을 기다리는 사이 load 가 지나가 등록되지 않음) */
+    registerServiceWorker();
+
     if (SUPABASE_URL && SUPABASE_ANON_KEY) {
       showLoading(true);
       try {
@@ -1824,10 +1837,8 @@
     } catch (e) { /* 구형 브라우저 무시 */ }
 
     if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
-      window.addEventListener('load', function () {
-        ensureServiceWorker().catch(function (err) {
-          console.warn('[gym] service worker 등록 실패', err);
-        });
+      ensureServiceWorker().catch(function (err) {
+        console.warn('[gym] service worker 등록 실패', err);
       });
     }
 
