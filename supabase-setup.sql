@@ -85,3 +85,114 @@ end $$;
 
 -- 6) 확인용 (선택) -------------------------------------------
 -- select * from public.checkins order by checkin_date desc;
+
+-- ============================================================
+--  7) 인증 알림(Web Push) 구독 테이블
+--     기기 1대 = endpoint 1개. 참가자 이름으로 묶어 둔다.
+--     endpoint 는 그 기기에 푸시를 보낼 수 있는 주소라 아무나 읽으면 안 된다.
+--     → 테이블에는 anon 권한을 주지 않고, 아래 SECURITY DEFINER 함수로만
+--       저장(upsert)·해제한다. (service_role 은 알림 발송을 위해 직접 읽는다)
+-- ============================================================
+create table if not exists public.gym_push_subscriptions (
+  id          uuid primary key default gen_random_uuid(),
+  participant text        not null
+              check (participant in ('윤승환', '김지희', '함동욱')),
+  endpoint    text        not null unique,          -- 푸시 서비스 구독 주소
+  p256dh      text        not null,                 -- 브라우저 공개키
+  auth        text        not null,                 -- 브라우저 인증 시크릿
+  user_agent  text,
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now()
+);
+
+create index if not exists gym_push_subs_participant_idx
+  on public.gym_push_subscriptions (participant);
+
+alter table public.gym_push_subscriptions enable row level security;
+--  정책은 만들지 않는다 → anon 으로는 select/insert/update/delete 모두 불가.
+--  service_role 은 RLS 를 우회하므로 Edge Function 이 그대로 읽고 지운다.
+
+revoke all on public.gym_push_subscriptions from anon, authenticated;
+grant select, insert, update, delete on public.gym_push_subscriptions to service_role;
+
+-- 7-1) 저장(같은 기기면 갱신) — 앱은 이 함수만 부른다
+create or replace function public.gym_save_push_subscription(
+  p_participant text,
+  p_endpoint    text,
+  p_p256dh      text,
+  p_auth        text,
+  p_user_agent  text default null
+)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if p_participant is null or p_participant not in ('윤승환', '김지희', '함동욱') then
+    raise exception 'bad_participant';
+  end if;
+  if p_endpoint is null or length(p_endpoint) < 20 or length(p_endpoint) > 1000
+     or p_endpoint !~ '^https://' then
+    raise exception 'bad_endpoint';
+  end if;
+  if p_p256dh is null or length(p_p256dh) < 80 or length(p_p256dh) > 200 then
+    raise exception 'bad_p256dh';
+  end if;
+  if p_auth is null or length(p_auth) < 16 or length(p_auth) > 64 then
+    raise exception 'bad_auth';
+  end if;
+
+  insert into public.gym_push_subscriptions (participant, endpoint, p256dh, auth, user_agent)
+  values (p_participant, p_endpoint, p_p256dh, p_auth, left(coalesce(p_user_agent, ''), 200))
+  on conflict (endpoint) do update
+    set participant = excluded.participant,
+        p256dh      = excluded.p256dh,
+        auth        = excluded.auth,
+        user_agent  = excluded.user_agent,
+        updated_at  = now();
+end $$;
+
+-- 7-2) 해제 — 이 기기의 endpoint 만 지운다
+create or replace function public.gym_delete_push_subscription(p_endpoint text)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if p_endpoint is null or length(p_endpoint) < 20 then
+    return;
+  end if;
+  delete from public.gym_push_subscriptions where endpoint = p_endpoint;
+end $$;
+
+revoke all on function public.gym_save_push_subscription(text, text, text, text, text) from public;
+revoke all on function public.gym_delete_push_subscription(text) from public;
+grant execute on function public.gym_save_push_subscription(text, text, text, text, text) to anon, authenticated;
+grant execute on function public.gym_delete_push_subscription(text) to anon, authenticated;
+
+-- ============================================================
+--  8) DB Webhook — checkins 에 새 인증이 들어오면 Edge Function 호출
+--     대시보드 Database → Webhooks 에서 만드는 것이 기본이고,
+--     아래 SQL 은 같은 것을 직접 만드는 방법입니다(supabase_functions 스키마가
+--     있는 프로젝트에서만 동작).  둘 중 하나만 만드세요 — 둘 다 만들면
+--     알림이 두 번 갑니다.
+--       · URL: https://tjnomwjcuxcvgfmfbtom.supabase.co/functions/v1/notify-checkin
+--       · events: INSERT / table: public.checkins
+--       · header: x-webhook-secret = Edge Function 시크릿 WEBHOOK_SECRET 값
+-- ============================================================
+-- drop trigger if exists gym_checkins_notify on public.checkins;
+-- create trigger gym_checkins_notify
+--   after insert on public.checkins
+--   for each row execute function supabase_functions.http_request(
+--     'https://tjnomwjcuxcvgfmfbtom.supabase.co/functions/v1/notify-checkin',
+--     'POST',
+--     '{"Content-Type":"application/json","x-webhook-secret":"WEBHOOK_SECRET_값"}',
+--     '{}',
+--     '5000'
+--   );
+
+-- 9) 확인용 (선택) -------------------------------------------
+-- select participant, count(*) from public.gym_push_subscriptions group by 1;
+-- select tgname, tgenabled from pg_trigger where tgname in ('gym_checkins_notify');

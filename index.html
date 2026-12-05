@@ -44,6 +44,13 @@
         <span class="mode-dot" aria-hidden="true"></span>
         <span id="modeText">데모</span>
       </button>
+      <button type="button" class="icon-btn notify-btn" id="notifyBtn" aria-label="인증 알림 설정" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M18 9a6 6 0 1 0-12 0c0 5-2 6.5-2 6.5h16S18 14 18 9Z"/>
+          <path d="M10.3 19a2 2 0 0 0 3.4 0"/>
+        </svg>
+        <span class="notify-dot" aria-hidden="true"></span>
+      </button>
       <button type="button" class="icon-btn" id="themeBtn" aria-label="라이트/다크 테마 바꾸기">
         <svg class="ico-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
           <path d="M21 12.8A8.5 8.5 0 1 1 11.2 3a6.6 6.6 0 0 0 9.8 9.8Z"/>
@@ -228,6 +235,17 @@
     <h2 id="modeSheetTitle" class="sheet-title">연결 상태</h2>
     <div id="modeSheetBody"></div>
     <button type="button" class="btn-soft" data-close="modeSheet">닫기</button>
+  </div>
+</div>
+
+<!-- ============ 알림 설정 시트 ============ -->
+<div class="sheet" id="notifySheet" role="dialog" aria-modal="true" aria-labelledby="notifySheetTitle" hidden>
+  <div class="sheet-backdrop" data-close="notifySheet"></div>
+  <div class="sheet-card">
+    <div class="sheet-grabber"></div>
+    <h2 id="notifySheetTitle" class="sheet-title">🔔 인증 알림</h2>
+    <div id="notifySheetBody"></div>
+    <button type="button" class="btn-soft" data-close="notifySheet">닫기</button>
   </div>
 </div>
 

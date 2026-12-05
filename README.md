@@ -75,6 +75,25 @@ python3 -m http.server 8000
 > **주소를 아는 사람은 기록을 추가·삭제할 수 있습니다.** 링크는 세 명에게만 공유하세요.
 > 사진 버킷도 공개로 설정되어 링크를 아는 사람이 사진을 볼 수 있습니다.
 
+## 4. 인증 알림 (iOS Web Push)
+
+다른 사람이 인증하면 아이폰에 알림이 오게 하려면 아래가 준비되어 있어야 합니다.
+(현재 배포본에는 이미 설정되어 있습니다 — 기록용입니다.)
+
+1. **아이폰 준비**: iOS **16.4 이상** Safari에서 이 주소를 열고 **공유 → 홈 화면에 추가**.
+   홈 화면의 **헬스장 챌린지** 아이콘으로 열고 오른쪽 위 **🔔** → 참가자 선택 → **알림 켜기**.
+   (Safari 탭에서는 iOS가 웹 푸시를 허용하지 않습니다.)
+2. **DB**: `supabase-setup.sql` 7번 절(`gym_push_subscriptions` + `gym_save_push_subscription` 함수)이 적용되어 있어야 합니다.
+3. **Edge Function**: `supabase/functions/notify-checkin/index.ts`
+   - 시크릿: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `WEBHOOK_SECRET`
+   - 배포 시 `--no-verify-jwt` (DB 웹훅은 JWT가 없습니다)
+4. **DB Webhook**: `public.checkins` 의 **INSERT** → 위 함수 URL로 POST,
+   헤더 `x-webhook-secret: <WEBHOOK_SECRET>`. (Database → Webhooks 에서 만들거나 SQL 트리거)
+
+보안 원칙: `VAPID_PUBLIC_KEY` 는 앱·`sw.js` 에 있어도 되는 공개값이고,
+`VAPID_PRIVATE_KEY`·`SUPABASE_SERVICE_ROLE_KEY`·`WEBHOOK_SECRET` 은 **서버 시크릿에만** 둡니다.
+구독 테이블은 anon 키로 읽을 수 없고(SECURITY DEFINER 함수로만 저장·해제) 푸시 endpoint 가 노출되지 않습니다.
+
 ## 동작 메모
 
 - **사진 최적화**: 올릴 때 Canvas로 최대 가로 1200px · JPEG 0.8로 줄여서 업로드합니다.
