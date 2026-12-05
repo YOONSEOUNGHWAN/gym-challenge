@@ -1369,10 +1369,11 @@
         '</div></div>' +
         notifyChipsHtml() +
         '<div class="notify-actions">' +
-          (p.participant === p.savedParticipant
+          ((!p.savedParticipant || p.participant === p.savedParticipant)
             ? '<button type="button" class="btn-primary small" data-push-test>' + (p.testing ? '보내는 중…' : '내 폰 테스트') + '</button>' +
               '<button type="button" class="btn-soft" data-push-off>알림 끄기</button>'
-            : '<button type="button" class="btn-primary small" data-push-enable>이 폰 주인을 ' + esc(me.name) + ' 님으로 변경</button>') +
+            : '<button type="button" class="btn-primary small" data-push-enable>이 폰 주인을 ' + esc(me.name) + ' 님으로 변경</button>' +
+              '<button type="button" class="btn-soft" data-push-off>알림 끄기</button>') +
         '</div>' +
         '<p class="notify-foot">' +
           (p.testResult ? esc(p.testResult) + '<br>' : '') +
