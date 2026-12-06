@@ -1436,7 +1436,8 @@
           (p.testResult ? esc(p.testResult) + '<br>' : '') +
           (p.lastPush
             ? '마지막 수신: ' + esc(p.lastPush.title || '알림') + ' · ' + esc(fmtTimeKo(new Date(p.lastPush.at).toISOString())) +
-              (p.lastPush.shown === false ? ' (표시 실패: ' + esc(p.lastPush.error || '알 수 없음') + ')' : '')
+              (p.lastPush.shown === false ? ' (표시 실패: ' + esc(p.lastPush.error || '알 수 없음') + ')' : '') +
+              '<br>알림 배너가 안 보였다면 아이폰 설정 → 알림 → 헬스장 챌린지의 “조용히 전달”·알림 요약과 집중 모드를 확인해 주세요.'
             : '테스트 알림이 오지 않으면 아이폰 설정의 알림 허용과 집중 모드를 확인해 주세요.') +
           (p.serverRegistered === true
             ? '<br>서버 등록: 이 폰 정상' + (devicesLabel(p.devices) ? ' (' + esc(devicesLabel(p.devices)) + ')' : '')
