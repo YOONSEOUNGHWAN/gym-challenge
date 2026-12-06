@@ -88,15 +88,19 @@ function readPushPayload(event) {
   return {};
 }
 
+/* 진단용: 마지막 푸시 처리 결과를 남긴다.
+   waitUntil 안에서 이 Promise 까지 기다려야 iOS 가 워커를 내리기 전에 저장된다. */
 function swLog(entry) {
   try {
-    caches.open(PUSH_LOG_CACHE).then(function (cache) {
+    return caches.open(PUSH_LOG_CACHE).then(function (cache) {
       return cache.put(
         new Request('/__last-push'),
         new Response(JSON.stringify(entry), { headers: { 'Content-Type': 'application/json' } })
       );
     }).catch(function () {});
-  } catch (e) { /* 진단 로그는 실패해도 무시 */ }
+  } catch (e) {
+    return Promise.resolve(); /* 진단 로그는 실패해도 무시 */
+  }
 }
 
 self.addEventListener('push', function (event) {
@@ -113,15 +117,16 @@ self.addEventListener('push', function (event) {
 
   event.waitUntil(
     self.registration.showNotification(title, options).then(function () {
-      swLog({ at: Date.now(), title: title, body: options.body, shown: true });
+      return swLog({ at: Date.now(), title: title, body: options.body, tag: options.tag, shown: true });
     }).catch(function (err) {
       /* 구형 iOS: 옵션 하나 때문에 거부되면 제목·본문만으로 한 번 더 */
       return self.registration.showNotification(title, { body: options.body, data: options.data }).then(function () {
-        swLog({ at: Date.now(), title: title, body: options.body, shown: true, fallback: true });
+        return swLog({ at: Date.now(), title: title, body: options.body, tag: options.tag, shown: true, fallback: true });
       }).catch(function (err2) {
-        swLog({
+        return swLog({
           at: Date.now(),
           title: title,
+          tag: options.tag,
           shown: false,
           error: String((err2 && err2.message) || (err && err.message) || 'unknown')
         });

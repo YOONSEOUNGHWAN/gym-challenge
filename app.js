@@ -1181,7 +1181,9 @@
     testing: false,
     error: '',
     testResult: '',
-    lastPush: null
+    lastPush: null,
+    serverRegistered: null,
+    devices: null
   };
 
   var swRegistration = null;
@@ -1281,12 +1283,67 @@
         var sub = await reg.pushManager.getSubscription();
         p.subscribed = !!sub;
         p.endpoint = sub ? sub.endpoint : '';
+        /* 이 폰의 구독이 서버에 실제로 등록돼 있는지 확인한다 —
+           iOS 가 구독을 교체했거나 서버가 만료(404/410)로 지웠으면
+           앱에는 '켜짐'으로 보이는데 알림만 안 오는 상태가 된다. */
+        if (sub && p.participant && state.mode === 'live') {
+          await syncServerRegistration(sub, p.participant);
+        }
       }
     } catch (err) {
       console.warn('[gym] push state failed', err);
     }
     syncNotifyBell();
     return p;
+  }
+
+  function devicesLabel(devices) {
+    if (!devices || typeof devices !== 'object') return '';
+    return Object.keys(devices).map(function (name) {
+      return name + ' ' + devices[name] + '대';
+    }).join(' · ');
+  }
+
+  async function pushServerStatus(endpoint, participant) {
+    if (!endpoint || !participant) return null;
+    try {
+      var res = await fetch(SUPABASE_URL + '/rest/v1/rpc/gym_push_status', {
+        method: 'POST',
+        headers: {
+          apikey: SUPABASE_ANON_KEY,
+          Authorization: 'Bearer ' + SUPABASE_ANON_KEY,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ p_participant: participant, p_endpoint: endpoint })
+      });
+      if (!res.ok) return null;
+      var data = await res.json();
+      if (!data || typeof data !== 'object') return null;
+      return { registered: data.registered === true, devices: data.devices || null };
+    } catch (err) {
+      return null;
+    }
+  }
+
+  async function syncServerRegistration(sub, participant) {
+    var status = await pushServerStatus(sub.endpoint, participant);
+    if (!status) return;
+    state.push.serverRegistered = status.registered;
+    state.push.devices = status.devices;
+    if (status.registered) return;
+
+    /* 서버에 이 폰이 없다 → 다시 저장해 스스로 복구한다 */
+    try {
+      await saveSubscription(sub, participant);
+      var again = await pushServerStatus(sub.endpoint, participant);
+      if (again) {
+        state.push.serverRegistered = again.registered;
+        state.push.devices = again.devices;
+      }
+      if (again && again.registered) console.info('[gym] push 구독을 서버에 다시 등록했어요');
+    } catch (err) {
+      console.warn('[gym] push re-register failed', err);
+    }
   }
 
   function syncNotifyBell() {
@@ -1377,7 +1434,16 @@
         '</div>' +
         '<p class="notify-foot">' +
           (p.testResult ? esc(p.testResult) + '<br>' : '') +
-          (p.lastPush ? '마지막 수신: ' + esc(p.lastPush.title || '알림') + ' · ' + esc(fmtTimeKo(new Date(p.lastPush.at).toISOString())) : '테스트 알림이 오지 않으면 아이폰 설정의 알림 허용과 집중 모드를 확인해 주세요.') +
+          (p.lastPush
+            ? '마지막 수신: ' + esc(p.lastPush.title || '알림') + ' · ' + esc(fmtTimeKo(new Date(p.lastPush.at).toISOString())) +
+              (p.lastPush.shown === false ? ' (표시 실패: ' + esc(p.lastPush.error || '알 수 없음') + ')' : '')
+            : '테스트 알림이 오지 않으면 아이폰 설정의 알림 허용과 집중 모드를 확인해 주세요.') +
+          (p.serverRegistered === true
+            ? '<br>서버 등록: 이 폰 정상' + (devicesLabel(p.devices) ? ' (' + esc(devicesLabel(p.devices)) + ')' : '')
+            : '') +
+          (p.serverRegistered === false
+            ? '<br>이 폰 구독이 서버에 없어서 다시 등록했어요. 그래도 안 오면 [알림 끄기] → [알림 켜기]를 눌러 주세요.'
+            : '') +
         '</p>';
     } else {
       html +=

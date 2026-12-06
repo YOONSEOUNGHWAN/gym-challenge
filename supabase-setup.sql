@@ -172,6 +172,32 @@ revoke all on function public.gym_delete_push_subscription(text) from public;
 grant execute on function public.gym_save_push_subscription(text, text, text, text, text) to anon, authenticated;
 grant execute on function public.gym_delete_push_subscription(text) to anon, authenticated;
 
+-- 7-3) 진단 — 이 기기(endpoint)가 서버에 등록돼 있는지, 참가자별 기기 수
+--      앱은 앱을 열 때마다 이 값을 확인하고, 이 폰의 구독이 서버에 없으면
+--      (iOS 가 구독을 교체했거나 서버에서 만료로 지워졌을 때) 스스로 다시 저장한다.
+--      endpoint 는 푸시 주소라 응답에 담지 않고 일치 여부만 돌려준다.
+create or replace function public.gym_push_status(p_participant text, p_endpoint text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  mine integer;
+  counts jsonb;
+begin
+  select count(*) into mine
+    from public.gym_push_subscriptions
+   where participant = p_participant
+     and endpoint = coalesce(p_endpoint, '');
+  select coalesce(jsonb_object_agg(participant, cnt), '{}'::jsonb) into counts
+    from (select participant, count(*) as cnt from public.gym_push_subscriptions group by participant) t;
+  return jsonb_build_object('registered', mine > 0, 'devices', counts);
+end $$;
+
+revoke all on function public.gym_push_status(text, text) from public;
+grant execute on function public.gym_push_status(text, text) to anon, authenticated;
+
 -- ============================================================
 --  8) DB Webhook — checkins 에 새 인증이 들어오면 Edge Function 호출
 --     대시보드 Database → Webhooks 에서 만드는 것이 기본이고,
